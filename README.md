@@ -55,6 +55,17 @@ For live development:
 pnpm watch       # then connect from the Caido Devtools plugin
 ```
 
+## CI / releases
+
+`.forgejo/workflows/ci.yml` runs on every push to `main` and on pull requests:
+it installs, lints, typechecks, builds, and uploads `plugin_package.zip` as a
+build artifact. Pushing a `v*` tag additionally attaches the zip to a Forgejo
+release:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
 ## Usage
 
 1. Proxy some in-scope traffic so HTTP History has requests to seed from.
