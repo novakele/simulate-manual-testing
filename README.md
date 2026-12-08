@@ -36,18 +36,43 @@ packages/
   frontend/  # Vue + PrimeVue "Manual Sim" sidebar page
 ```
 
-## Build
+## Toolchain
 
-Requires Node 18+ and pnpm (see `mise.toml` for pinned versions).
+The exact Node and pnpm versions are pinned in [`mise.toml`](./mise.toml)
+(Node 24, pnpm 10.20.0). The easiest way to get a matching environment is
+[mise](https://mise.jdx.dev):
+
+```bash
+# One-time: install mise, then from the repo root
+mise trust        # approve this repo's mise.toml
+mise install      # installs the pinned Node + pnpm
+```
+
+Once installed, `mise` puts the pinned `node` and `pnpm` on your `PATH` inside
+the project (automatically if mise is activated in your shell, otherwise prefix
+commands with `mise exec --`, e.g. `mise exec -- pnpm install`).
+
+Prefer not to use mise? Any Node 22+ works; enable pnpm with
+`corepack enable && corepack prepare pnpm@10.20.0 --activate`.
+
+## Build
 
 ```bash
 pnpm install
 pnpm typecheck   # optional
-pnpm build       # → dist/plugin_package.zip
+pnpm lint        # optional
+pnpm build
 ```
 
-Install the resulting `dist/plugin_package.zip` in Caido via
-**Settings → Plugins → Install from file**.
+`pnpm build` produces two files in `dist/`:
+
+- `plugin_package.zip` — the fixed name emitted by `caido-dev`; the Caido
+  dev server also serves it at this path during `pnpm watch`.
+- `simulate-manual-testing-<version>.zip` — a copy with a descriptive,
+  versioned name (e.g. `simulate-manual-testing-0.1.1.zip`), convenient for
+  sharing and for release assets.
+
+Install either zip in Caido via **Settings → Plugins → Install from file**.
 
 For live development:
 
@@ -59,11 +84,11 @@ pnpm watch       # then connect from the Caido Devtools plugin
 
 `.forgejo/workflows/ci.yml` runs on every push to `main` and on pull requests:
 it installs, lints, typechecks, builds, and uploads `plugin_package.zip` as a
-build artifact. Pushing a `v*` tag additionally attaches the zip to a Forgejo
-release:
+build artifact. Pushing a `v*` tag additionally attaches the versioned
+`simulate-manual-testing-<version>.zip` to a Forgejo release:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.1.1 && git push origin v0.1.1
 ```
 
 ## Usage

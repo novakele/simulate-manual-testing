@@ -9,7 +9,7 @@ export default defineConfig({
   name: "Simulate Manual Testing",
   description:
     "Replays mutated copies of in-scope history requests at irregular intervals to mimic manual penetration-testing traffic. Does not analyse responses.",
-  version: "0.1.0",
+  version: "0.1.1",
   author: {
     name: "novak",
     url: "https://git.breakme.ca/novak/caido-simulate-manual-testing",

@@ -1,13 +1,14 @@
 {
   "name": "caido-simulate-manual-testing",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint ./packages/**/src --fix",
     "knip": "knip",
     "build:shared": "pnpm --filter simulate-manual-testing-shared build",
-    "build": "pnpm build:shared && caido-dev build",
+    "build": "pnpm build:shared && caido-dev build && pnpm zip:rename",
+    "zip:rename": "node -e \"const fs=require('fs'),p=require('./package.json');fs.copyFileSync('dist/plugin_package.zip','dist/simulate-manual-testing-'+p.version+'.zip')\"",
     "watch": "pnpm build:shared && caido-dev watch"
   },
   "devDependencies": {
