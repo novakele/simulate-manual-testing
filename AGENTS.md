@@ -67,6 +67,10 @@ shared code.
   a safety ceiling of 5000 requests and `MAX_CONSECUTIVE_SKIPS` also stop it.
   The frontend resolves the clock time to an epoch before sending the config.
 - Responses are never read; `SentRecord` keeps only the status code.
+- **Hidden on purpose:** the Konami code (up up down down left right left right a
+  b) on the page opens a "timesheet" modal with the lifetime request count and
+  run time, and an hourly-rate cost joke. `lifetimeSent`/`lifetimeMs`/`hourlyRate`
+  live in `sdk.storage`. It is an easter egg, not dead code — keep it.
 
 ## Caido behaviour to know
 

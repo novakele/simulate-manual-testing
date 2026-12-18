@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import Button from "primevue/button";
+import Dialog from "primevue/dialog";
 import type { ScopeInfo, SentRecord, SimStatus, Stop, Target } from "shared";
-import { computed, onMounted, reactive, ref } from "vue";
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  reactive,
+  ref,
+  useTemplateRef,
+  watch,
+} from "vue";
 
 import Switch from "@/components/Switch.vue";
 import { DEFAULT_HEADER_PAYLOADS, DEFAULT_PAYLOADS } from "@/payloads";
@@ -52,6 +61,10 @@ type Stored = {
   seedLimit?: number;
   payloadsText?: string;
   headerPayloadsText?: string;
+  /** Totals kept for the whole life of the plugin, across runs and restarts. */
+  lifetimeSent?: number;
+  lifetimeMs?: number;
+  hourlyRate?: number;
 };
 
 type Form = {
@@ -90,6 +103,82 @@ const choosing = ref(false);
 const running = computed(() => status.value.running);
 const hasScope = computed(() => form.scopeId !== undefined);
 
+// Lifetime totals and the hidden timesheet. Found with up up down down left
+// right left right a b on the page, like an old game. Totals carry across runs
+// and restarts; time is counted only while a run is going.
+const lifetimeSent = ref(0);
+const lifetimeMs = ref(0);
+const hourlyRate = ref(150);
+const showEgg = ref(false);
+const eggSent = ref(0);
+const eggMs = ref(0);
+let runStart: number | undefined;
+
+const root = useTemplateRef<HTMLElement>("root");
+const KONAMI = [
+  "ArrowUp",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowLeft",
+  "ArrowRight",
+  "a",
+  "b",
+];
+let typed: string[] = [];
+
+function onKey(event: KeyboardEvent) {
+  // Only on this page, and never while typing in a field.
+  if (!root.value || root.value.offsetParent === null) return;
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    (target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.tagName === "SELECT")
+  ) {
+    return;
+  }
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  typed = [...typed, key].slice(-KONAMI.length);
+  if (
+    typed.length === KONAMI.length &&
+    typed.every((k, i) => k === KONAMI[i])
+  ) {
+    typed = [];
+    eggSent.value = lifetimeSent.value;
+    eggMs.value =
+      lifetimeMs.value +
+      (running.value && runStart !== undefined ? Date.now() - runStart : 0);
+    showEgg.value = true;
+  }
+}
+
+const hours = computed(() => eggMs.value / 3_600_000);
+const billed = computed(() => hourlyRate.value * hours.value);
+const perRequest = computed(() =>
+  eggSent.value > 0 ? billed.value / eggSent.value : 0,
+);
+const perHour = computed(() =>
+  hours.value > 0 ? Math.round(eggSent.value / hours.value) : 0,
+);
+const money = (n: number) =>
+  n.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+function duration(ms: number) {
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return [h > 0 ? `${h}h` : "", h > 0 || m > 0 ? `${m}m` : "", `${s}s`]
+    .filter(Boolean)
+    .join(" ");
+}
+
 const lines = (text: string) =>
   text
     .split("\n")
@@ -127,8 +216,16 @@ async function persist() {
     seedLimit: form.seedLimit,
     payloadsText: form.payloadsText,
     headerPayloadsText: form.headerPayloadsText,
+    lifetimeSent: lifetimeSent.value,
+    lifetimeMs: lifetimeMs.value,
+    hourlyRate: hourlyRate.value,
   };
   await sdk.storage.set(stored);
+}
+
+function setRate(event: Event) {
+  hourlyRate.value = num(event, 0, 100_000, 150);
+  void persist();
 }
 
 /** "HH:MM" today; if that moment has passed, the same time tomorrow. */
@@ -238,7 +335,19 @@ onMounted(async () => {
     if (stored.targets !== undefined) {
       Object.assign(form.targets, stored.targets);
     }
-    const { targets: _t, ...rest } = stored;
+    if (typeof stored.lifetimeSent === "number")
+      lifetimeSent.value = stored.lifetimeSent;
+    if (typeof stored.lifetimeMs === "number")
+      lifetimeMs.value = stored.lifetimeMs;
+    if (typeof stored.hourlyRate === "number")
+      hourlyRate.value = stored.hourlyRate;
+    const {
+      targets: _t,
+      lifetimeSent: _ls,
+      lifetimeMs: _lm,
+      hourlyRate: _hr,
+      ...rest
+    } = stored;
     Object.assign(form, rest);
     // A saved scope that no longer exists must not look chosen.
     if (
@@ -262,6 +371,7 @@ onMounted(async () => {
     if (log.value.length > 300) {
       log.value.pop();
     }
+    lifetimeSent.value += 1;
   });
   sdk.backend.onEvent("smt:log", (line) => {
     const variant =
@@ -272,11 +382,27 @@ onMounted(async () => {
           : "info";
     sdk.window.showToast(line.message, { variant });
   });
+
+  // Count the time of each run into the lifetime total, and save it when the
+  // run ends (that is also when the request total is saved).
+  watch(running, (now, was) => {
+    if (now && !was) {
+      runStart = status.value.startedAt ?? Date.now();
+    } else if (!now && was && runStart !== undefined) {
+      lifetimeMs.value += Date.now() - runStart;
+      runStart = undefined;
+      void persist();
+    }
+  });
+
+  window.addEventListener("keydown", onKey);
 });
+
+onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
-  <div class="h-full flex flex-col gap-3 p-3" data-testid="smt">
+  <div ref="root" class="h-full flex flex-col gap-3 p-3" data-testid="smt">
     <header class="flex items-center gap-3 px-3 py-2 rounded bg-surface-raised">
       <h1 class="font-bold">Simulate Manual Testing</h1>
       <span class="flex-1"></span>
@@ -639,5 +765,68 @@ onMounted(async () => {
         @click="onToggle"
       />
     </footer>
+
+    <Dialog
+      v-model:visible="showEgg"
+      modal
+      header="Your timesheet"
+      :pt="{ root: { class: 'w-96' } }"
+      :pt-options="{ mergeProps: true }"
+    >
+      <div class="flex flex-col gap-3" data-testid="egg">
+        <p class="text-fg-muted">
+          The plugin has been testing by hand on your behalf. Here is the bill.
+        </p>
+        <div class="flex items-center justify-between">
+          <span>Time running</span>
+          <strong data-testid="egg-time">{{ duration(eggMs) }}</strong>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Requests sent</span>
+          <strong data-testid="egg-sent">{{ eggSent }}</strong>
+        </div>
+        <label
+          class="flex items-center justify-between gap-2"
+          title="What you bill per hour"
+        >
+          Your hourly rate
+          <span class="flex items-center gap-1">
+            $
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              class="w-24 px-2 py-0.5 rounded bg-surface-subtle border border-line-subtle"
+              :value="hourlyRate"
+              data-testid="egg-rate"
+              @change="setRate"
+            />
+            /hour
+          </span>
+        </label>
+        <div
+          class="flex flex-col gap-1 pt-3 border-t border-line-subtle"
+          data-testid="egg-result"
+        >
+          <div class="flex items-center justify-between">
+            <span>That time would bill</span>
+            <strong>${{ money(billed) }}</strong>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Cost per request</span>
+            <strong data-testid="egg-per-request"
+              >${{ money(perRequest) }}</strong
+            >
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Requests per hour</span>
+            <strong>{{ perHour.toLocaleString() }}</strong>
+          </div>
+        </div>
+        <p class="text-caption text-fg-muted">
+          The plugin did the clicking. You can still put it on the invoice.
+        </p>
+      </div>
+    </Dialog>
   </div>
 </template>
