@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.1]
+
+- A hidden surprise for the curious, somewhere on the page.
+- Clearer README demo.
+
 ## [0.2.0]
 
 - **Never sends outside the chosen scope.** A scope is now required, and every

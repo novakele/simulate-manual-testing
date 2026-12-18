@@ -9,7 +9,7 @@ export default defineConfig({
   name: "Simulate Manual Testing",
   description:
     "Sends changed copies of your in-scope HTTP History requests at irregular intervals, so the traffic looks like someone testing by hand. Does not analyse responses.",
-  version: "0.2.0",
+  version: "0.2.1",
   author: {
     name: "novakele",
     email: "novakele@pm.me",
