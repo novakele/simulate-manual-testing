@@ -1,101 +1,159 @@
-# Simulate Manual Testing — Caido plugin
+# Simulate Manual Testing
 
-A Caido plugin that recreates Burp Suite Professional's **Manual Testing
-Simulator** (Engagement tools → *Simulate manual testing*).
+A Caido plugin that makes your proxy traffic look like someone testing by hand.
 
-It takes requests already captured in your **HTTP History**, makes mutated
-copies with common test payloads injected into random parameters, and sends
-them to **in-scope** targets at **irregular intervals** — producing traffic
-whose shape resembles a human doing manual penetration testing.
+It takes requests you have already proxied, makes a copy of each with one value
+changed to a common test payload, and sends the copies to a scope you choose, at
+an irregular pace. It **never looks at the responses** and reports no findings:
+its only job is to produce realistic-looking activity.
 
-Like Burp's tool, it **does not analyse responses** and surfaces no findings.
-Its purpose is to generate realistic activity: to populate logs, keep an
-engagement looking active, or exercise SOC/WAF detection.
+![Choosing a scope, pressing Start, and copies going out one by one](docs/images/demo.gif)
 
-> ⚠️ **Authorized use only.** This emits attack-shaped requests. Run it only
-> against systems you are explicitly authorized to test, and keep a tight
-> Caido scope so traffic never leaves the target.
+Use it to keep an engagement looking active, to fill logs, or to see how a SOC,
+WAF or rate limiter reacts to a slow trickle of hand-shaped probes.
 
-## How it works
+> **Authorized use only.** This sends real attack payloads. Run it only against
+> systems you are allowed to test, and keep a tight Caido scope so the traffic
+> never leaves the target.
 
-- **Seeds:** pulled from HTTP History via `sdk.requests.query()`, filtered to
-  the selected Caido scope with `sdk.requests.inScope()`.
-- **Injection targets:** query params, body params (form + JSON), URL path, and
-  common headers (`User-Agent`, `Referer`, `X-Forwarded-For`).
-- **Timing:** a recursive `setTimeout` with a random delay between the min/max
-  you configure (floored at 250 ms).
-- **Safety rails:** per-run request cap (max 5000), seed-pool limit (max 2000),
-  and an automatic stop if seeds have nothing injectable.
+## Install
 
-## Project layout
+1. Download `plugin_package.zip` from the [latest release][releases].
+2. In Caido, open **Plugins** (1), then **Install Package** (2) and choose the
+   file.
 
-```
-packages/
-  shared/    # API + event + Result types shared by both ends (built with tsdown)
-  backend/   # simulator engine: seed collection, mutation, timed send loop
-  frontend/  # Vue + PrimeVue "Manual Sim" sidebar page
-```
+![The Plugins page, with the sidebar entry and the Install Package button marked](docs/images/install.png)
 
-## Toolchain
+Caido verifies the package signature and adds **Simulate Manual Testing** to the
+sidebar.
 
-The exact Node and pnpm versions are pinned in [`mise.toml`](./mise.toml)
-(Node 24, pnpm 10.20.0). The easiest way to get a matching environment is
-[mise](https://mise.jdx.dev):
+![Simulate Manual Testing installed and listed](docs/images/installed.png)
 
-```bash
-# One-time: install mise, then from the repo root
-mise trust        # approve this repo's mise.toml
-mise install      # installs the pinned Node + pnpm
-```
+[releases]: https://github.com/novakele/simulate-manual-testing/releases/latest
 
-Once installed, `mise` puts the pinned `node` and `pnpm` on your `PATH` inside
-the project (automatically if mise is activated in your shell, otherwise prefix
-commands with `mise exec --`, e.g. `mise exec -- pnpm install`).
+## First run
 
-Prefer not to use mise? Any Node 22+ works; enable pnpm with
-`corepack enable && corepack prepare pnpm@10.20.0 --activate`.
+1. Open Caido's **Scope** page and make a scope for the site you are testing,
+   for example one that allows `shop.test`. The plugin will not run without one,
+   because with no scope Caido counts every host as in scope.
+2. Browse the target through Caido for a minute, so **HTTP History** has some
+   requests to copy from.
+3. Open **Simulate Manual Testing** from the sidebar.
+4. Under **Send only to**, pick your scope.
+5. Press **Start**.
 
-## Build
+Copies begin going out, one every few seconds, and appear in the **Sent
+requests** list on the right. Press **Stop** whenever you like; the run also
+stops on its own when it reaches the limit you set, and when you switch Caido
+projects.
+
+![A run in progress: each copy, what it changed, the payload and the status](docs/images/run.png)
+
+## The settings
+
+![The settings panel, with each group numbered](docs/images/main.png)
+
+| # | Setting | What it does |
+|---|---------|--------------|
+| 1 | **Send only to** | The Caido scope every request must match. Required. Below it, **Copy from the last N requests** sets how far back in HTTP History to look for requests to copy. |
+| 2 | **Change** | What the plugin may alter in each copy: **Query parameters**, **Body parameters** (form and JSON), **Path**, and **Headers**. Turn off the ones you do not want touched. |
+| 3 | **Payloads…** | Opens the two payload lists (see below). The button shows how many are in each. |
+| 4 | **Pace** | **Delay** is the base wait between requests; **Jitter** is a random amount added to or taken from it, so the timing looks human. **Stop** chooses when a run ends — see [Stopping a run](#stopping-a-run). |
+| 5 | **Start / Stop** | Begins or ends a run. Start is greyed out until you choose a scope. |
+
+Every setting is remembered between uses.
+
+## Payloads
+
+Each copy carries one payload, picked at random. There are two lists, because a
+header is not a URL.
+
+![Opening the two payload lists over the settings panel](docs/images/payloads.gif)
+
+- **Query, body and path** holds the usual probes — SQL and template markers,
+  XSS strings, path traversal, command injection and the like.
+- **Headers** holds the values that mean something in a header: spoofed client
+  addresses, cloud metadata IPs, and host or URL overrides. A value that starts
+  with `/` is treated as a path and goes into a URL-override header such as
+  `X-Original-URL`; anything else goes into a forwarding header such as
+  `X-Forwarded-For`. A path-traversal string in `X-Forwarded-For` tests nothing,
+  so the lists are kept apart.
+
+Edit either list freely, one payload per line. **Reset to defaults** restores
+both.
+
+## Stopping a run
+
+Under **Pace**, **Stop** has three modes:
+
+- **Count** — stop after a number of requests.
+- **Duration** — stop after a number of minutes.
+- **Clock** — stop at a time of day.
+
+![The Stop picker swapping its field for each mode](docs/images/stop.gif)
+
+A run also stops when you press Stop, when you switch Caido projects, and at a
+built-in safety ceiling of 5000 requests.
+
+## Before you start — a checklist
+
+- [ ] You are authorized to test the target.
+- [ ] A Caido scope is set to the target's hosts, and chosen in **Send only to**.
+- [ ] HTTP History holds some in-scope requests to copy from.
+- [ ] The pace is slow enough for the engagement.
+
+## Troubleshooting
+
+**Start is greyed out.** No scope is chosen. Pick one under **Send only to**, or
+create one on Caido's Scope page first.
+
+**"No in-scope requests found in HTTP history."** The plugin copies only proxied
+requests that match your scope. Browse the target through Caido first, or pick a
+scope that matches what is already in your history.
+
+**It stops quickly with "no injectable or in-scope requests."** The seeds have
+nothing the chosen targets can change (for example, every one is a bare GET and
+only Body is on), or the payload list for a chosen target is empty. Turn on more
+targets, or widen the history it copies from.
+
+**Nothing reaches the target.** Check that the scope matches the host, and that
+Caido can route it.
+
+## Build from source
+
+Requires [pnpm](https://pnpm.io) 10 and Node 24 (both pinned with
+[mise](https://mise.jdx.dev)).
 
 ```bash
 pnpm install
-pnpm typecheck   # optional
-pnpm lint        # optional
+pnpm build          # writes dist/plugin_package.zip
+```
+
+The same checks CI runs:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
 pnpm build
 ```
 
-`pnpm build` produces two files in `dist/`:
+Install the resulting `dist/plugin_package.zip` through **Plugins → Install
+Package**.
 
-- `plugin_package.zip` — the fixed name emitted by `caido-dev`; the Caido
-  dev server also serves it at this path during `pnpm watch`.
-- `simulate-manual-testing-<version>.zip` — a copy with a descriptive,
-  versioned name (e.g. `simulate-manual-testing-0.1.1.zip`), convenient for
-  sharing and for release assets.
+The README pictures are retaken by script; see
+[scripts/pictures](scripts/pictures/).
 
-Install either zip in Caido via **Settings → Plugins → Install from file**.
+## How it works, in short
 
-For live development:
+- Seeds are pulled from HTTP History, limited to proxied traffic
+  (`source:"intercept"`) so a run never copies the requests an earlier run sent.
+- Every seed and every mutated copy is checked against the chosen scope, just
+  before it is sent, so nothing leaves the scope even if the scope changes
+  mid-run.
+- The pace is a base delay moved up or down by the jitter, floored at 250 ms.
+- Responses are never read.
 
-```bash
-pnpm watch       # then connect from the Caido Devtools plugin
-```
+## Licence
 
-## CI / releases
-
-`.forgejo/workflows/ci.yml` runs on every push to `main` and on pull requests:
-it installs, lints, typechecks, builds, and uploads `plugin_package.zip` as a
-build artifact. Pushing a `v*` tag additionally attaches the versioned
-`simulate-manual-testing-<version>.zip` to a Forgejo release:
-
-```bash
-git tag v0.1.1 && git push origin v0.1.1
-```
-
-## Usage
-
-1. Proxy some in-scope traffic so HTTP History has requests to seed from.
-2. Open the **Manual Sim** page in the sidebar.
-3. Choose a scope, the injection targets, delay range, request cap, and
-   payload list.
-4. Click **Start**. Watch sent requests stream into the activity table; click
-   **Stop** at any time (it also stops automatically at the cap).
+[MIT](LICENSE) © Réparation Langlois.

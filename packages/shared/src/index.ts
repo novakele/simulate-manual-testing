@@ -8,6 +8,7 @@ export type {
   API,
   Target,
   ScopeInfo,
+  Stop,
   SimConfig,
   SentRecord,
   SimStatus,

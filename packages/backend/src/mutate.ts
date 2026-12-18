@@ -1,7 +1,28 @@
 import type { RequestSpec } from "caido:utils";
 import type { Target } from "shared";
 
-const HEADER_POOL = ["User-Agent", "Referer", "X-Forwarded-For"];
+// Headers that carry a client address or origin, for spoofed IPs and hosts.
+const ADDRESS_HEADERS = [
+  "X-Forwarded-For",
+  "X-Real-IP",
+  "X-Originating-IP",
+  "True-Client-IP",
+  "X-Client-IP",
+  "X-Forwarded-Host",
+  "Forwarded",
+];
+// Headers that carry a URL or path, for routing and access-control overrides.
+const URL_HEADERS = ["X-Original-URL", "X-Rewrite-URL", "X-Forwarded-Prefix"];
+
+/**
+ * Which header to put a payload in. A value that starts with `/` is a path, so
+ * it goes in a URL-override header; anything else is treated as an address or
+ * host and goes in a forwarding header. This keeps a payload in a header where
+ * it means something.
+ */
+export function headerFor(payload: string): string[] {
+  return payload.startsWith("/") ? URL_HEADERS : ADDRESS_HEADERS;
+}
 
 function pick<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)] as T;
@@ -114,7 +135,7 @@ export function mutate(
   }
 
   if (target === "headers") {
-    const name = pick(HEADER_POOL);
+    const name = pick(headerFor(payload));
     spec.setHeader(name, payload);
     return name;
   }
