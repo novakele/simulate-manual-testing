@@ -147,7 +147,7 @@ const steps = {
   /** demo.gif: choose a scope, start, watch the list fill, stop. */
   async demo() {
     await settings();
-    await t("delay").fill("0.5");
+    await t("delay").fill("0.6");
     await t("delay").press("Tab");
     await t("jitter").fill("0.2");
     await t("jitter").press("Tab");
@@ -162,14 +162,15 @@ const steps = {
     await gif.caption("2. Press Start");
     await click(p, t("toggle"));
     await gif.caption("3. Copies go out at an irregular pace");
-    await p.waitForTimeout(3500);
+    await p.waitForTimeout(4200);
     await gif.caption("4. Stop whenever you like");
     await click(p, t("toggle"));
     await p.waitForTimeout(700);
     await gif.caption("");
-    // Right of Caido's sidebar, so the GIF stays sharp under the pixel limit
-    // and leaves out the account status icon.
-    await gif.stop({ width: 820, crop: { x: 336, y: 84, w: 1104, h: 596 } });
+    // The whole plugin, from just right of Caido's sidebar (so the account
+    // status icon is left out) through the footer: settings on the left, the
+    // sent-requests table filling on the right, and the counter in the header.
+    await gif.stop({ width: 1000, crop: { x: 196, y: 56, w: 1244, h: 712 } });
   },
 };
 
