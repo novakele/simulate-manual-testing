@@ -9,7 +9,7 @@ import {
   routeHost,
   sendThroughProxy,
   uninstallPlugin,
-} from "./lib/caido.mjs";
+} from "caido-pictures";
 
 const PORT = Number(process.env.SHOP_PORT ?? 9080);
 const IP = process.env.SHOP_IP ?? "127.0.0.1";

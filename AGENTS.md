@@ -91,10 +91,13 @@ Seen on Caido 0.60.1.
 Retake them with `scripts/pictures/` (see its README): `prepare.mjs` fills a
 test Caido with a `Shop` scope and made-up `shop.test` history, `pictures.mjs`
 takes every picture or the steps you name (`install main payloads run demo`),
-`lib/check.mjs` checks Caido's limits (WebP quality falls until each image fits
-in 100 KiB; a GIF over 40 million pixels or a README over 2 MiB fails the build).
-`lib/` is copied from `caido-plugin-design/tools/readme-media`: fix it there
-first. Use a Caido linked to an account, or the pictures show a red Offline icon.
+`pnpm check` checks Caido's limits (WebP quality falls until each image fits in
+100 KiB; a GIF over 40 million pixels or a README over 2 MiB fails the build).
+The two files here are plugin-specific; the engine comes from the shared
+`caido-pictures` package (`git.breakme.ca/reparationlanglois/caido-pictures`),
+imported by name — fix the engine there, then bump its version in
+`scripts/pictures/package.json`. Use a Caido linked to an account, or the
+pictures show a red Offline icon.
 
 ## Release
 

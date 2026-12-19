@@ -3,9 +3,11 @@
 Retakes every picture and GIF in the README from a real Caido, with made-up data
 on `shop.test`. Retake them whenever visible text or layout changes.
 
-`lib/` is copied from the `tools/readme-media` folder of the `caido-plugin-design`
-repo, which explains the tools and the rules for pictures. Improve them there,
-then copy them here again.
+Only two files here are specific to this plugin: `prepare.mjs` (the test fixture)
+and `pictures.mjs` (the recording steps). The engine — Caido helpers, recording,
+the store-limit check and the echo server — comes from the shared
+[`caido-pictures`](https://git.breakme.ca/reparationlanglois/caido-pictures)
+package. Fix the engine there, then bump the version here.
 
 ## Once
 
@@ -28,10 +30,10 @@ caido-cli --listen 127.0.0.1:8080 --allow-guests --no-open --data-path "$(mktemp
 From `scripts/pictures`, after `pnpm build` at the root of the repo:
 
 ```bash
-node server.mjs &          # answers with what it received, on 127.0.0.1:9080
-node prepare.mjs           # scope "Shop", shop.test history; uninstalls the plugin
-node pictures.mjs          # installs the plugin, then takes every picture
-node lib/check.mjs ../../README.md
+pnpm server &        # echo server on 127.0.0.1:9080, answers with what it received
+node prepare.mjs     # scope "Shop", shop.test history; uninstalls the plugin
+node pictures.mjs    # installs the plugin, then takes every picture
+pnpm check           # checks the README images against Caido's limits
 ```
 
 `node pictures.mjs main run` retakes only those steps. The steps, in order:
@@ -39,6 +41,6 @@ node lib/check.mjs ../../README.md
 
 Settings: `CAIDO` (default `http://127.0.0.1:8080`), `CAIDO_TOKEN` if guests are
 not allowed, `SHOP_IP` (where Caido sends `shop.test`, default `127.0.0.1`),
-`SHOP_PORT` (default 9080), and `HOST` / `PORT` for `server.mjs`. If Caido runs
-on another machine, start the server with `HOST=0.0.0.0` and set `SHOP_IP` to
-this machine's address.
+`SHOP_PORT` (default 9080), and `HOST` / `PORT` for the echo server. If Caido
+runs on another machine, start the server with `HOST=0.0.0.0` and set `SHOP_IP`
+to this machine's address.

@@ -9,8 +9,15 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { installPlugin, openCaido } from "./lib/caido.mjs";
-import { click, mark, move, recorder, unmark } from "./lib/record.mjs";
+import {
+  click,
+  installPlugin,
+  mark,
+  move,
+  openCaido,
+  recorder,
+  unmark,
+} from "caido-pictures";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../..");
