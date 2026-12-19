@@ -10,5 +10,11 @@
   },
   "dependencies": {
     "caido-pictures": "git+https://git.breakme.ca/reparationlanglois/Caido-pictures.git#v0.1.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "ffmpeg-static",
+      "sharp"
+    ]
   }
 }
