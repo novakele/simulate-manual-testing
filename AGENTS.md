@@ -99,6 +99,10 @@ imported by name — fix the engine there, then bump its version in
 `scripts/pictures/package.json`. Use a Caido linked to an account, or the
 pictures show a red Offline icon.
 
+## Versioning
+
+Version is `MAJOR.MINOR.PATCH` (currently `0.X.Y`). A **new feature or capability** bumps the **minor** and resets the patch (`0.1.7 → 0.2.0`); a **fix** for an existing feature bumps the **patch** (`0.2.0 → 0.2.1`).
+
 ## Release
 
 Forgejo (`git.breakme.ca/reparationlanglois/simulate-manual-testing`) is the
